@@ -8,8 +8,8 @@
 #                                  ad-hoc signed, TCC usage strings in Info.plist)
 #   dist/Jdive-5.0.0.dmg           installer: drag Jdive to Applications
 #
-# The bundle runs `jmak_launcher.py` → `app.main()`.  While frozen the app is
-# windowed (console=False): stdout/stderr go to ~/Library/Logs/Jdive/jmak.log.
+# The bundle runs `jdive_launcher.py` → `app.main()`.  While frozen the app is
+# windowed (console=False): stdout/stderr go to ~/Library/Logs/Jdive/jdive.log.
 set -e
 cd "$(dirname "$0")"
 
@@ -17,15 +17,15 @@ VERSION="5.0.1"
 APP="dist/Jdive.app"
 BIN="$APP/Contents/MacOS/Jdive"
 DMG="dist/Jdive-${VERSION}.dmg"
-LOG="$HOME/Library/Logs/Jdive/jmak.log"
+LOG="$HOME/Library/Logs/Jdive/jdive.log"
 
 echo "── 1/5  selftest (source)"
-python3 app.py --selftest > /tmp/jmak5_selftest.log 2>&1 || { tail -20 /tmp/jmak5_selftest.log; exit 1; }
-tail -1 /tmp/jmak5_selftest.log
+python3 app.py --selftest > /tmp/jdive_build_selftest.log 2>&1 || { tail -20 /tmp/jdive_build_selftest.log; exit 1; }
+tail -1 /tmp/jdive_build_selftest.log
 
 echo "── 2/5  PyInstaller → $APP"
 rm -rf build dist
-python3 -m PyInstaller --noconfirm --clean Jdive.spec > /tmp/jmak5_build.log 2>&1 || { tail -30 /tmp/jmak5_build.log; exit 1; }
+python3 -m PyInstaller --noconfirm --clean Jdive.spec > /tmp/jdive_build.log 2>&1 || { tail -30 /tmp/jdive_build.log; exit 1; }
 du -sh "$APP"
 
 echo "── 3/5  check the bundle"
@@ -57,7 +57,7 @@ fi
 echo "    frozen selftest: exit 0 — every section passed inside the .app"
 
 echo "── 5/5  installer → $DMG"
-STAGE=$(mktemp -d /tmp/jmak5_dmg.XXXXXX)
+STAGE=$(mktemp -d /tmp/jdive_dmg.XXXXXX)
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read Me.txt" <<EOF
@@ -81,10 +81,10 @@ Note
   "cannot be opened", right-click the app ▸ Open once, or run:
       xattr -dr com.apple.quarantine /Applications/Jdive.app
 EOF
-hdiutil create -volname "Jdive ${VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG" > /tmp/jmak5_dmg.log 2>&1 \
-  || { tail -10 /tmp/jmak5_dmg.log; rm -rf "$STAGE"; exit 1; }
+hdiutil create -volname "Jdive ${VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG" > /tmp/jdive_dmg.log 2>&1 \
+  || { tail -10 /tmp/jdive_dmg.log; rm -rf "$STAGE"; exit 1; }
 rm -rf "$STAGE"
-hdiutil verify "$DMG" > /tmp/jmak5_dmg_verify.log 2>&1 && echo "    dmg: verified"
+hdiutil verify "$DMG" > /tmp/jdive_dmg_verify.log 2>&1 && echo "    dmg: verified"
 du -sh "$DMG"
 echo
 echo "done — $APP"

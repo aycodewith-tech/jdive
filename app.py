@@ -1117,7 +1117,8 @@ async function switchSession(id) {
   await loadMessages(); await refreshSessions();
 }
 async function newSession() {
-  const title = prompt('Session title (blank = auto):', '');
+  const title = await j4Prompt('Session title (blank = auto):', '',
+    {title:'New chat', ok:'Create', placeholder:'leave blank for an automatic title'});
   if (title === null) return;
   await api('/api/sessions/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({title})});
@@ -1126,7 +1127,7 @@ async function newSession() {
 async function renameSession() {
   const id = $('session-select').value;
   const s = sessions.find(x => x.id === id);
-  const title = prompt('New title:', s?.title || '');
+  const title = await j4Prompt('New title:', s?.title || '', {title:'Rename chat', ok:'Rename'});
   if (title === null) return;
   await api('/api/sessions/rename', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id, title})});
@@ -1134,7 +1135,7 @@ async function renameSession() {
 }
 async function deleteSession() {
   const id = $('session-select').value;
-  if (!confirm('Delete this session?')) return;
+  if (!(await j4Confirm('Delete this session?', {title:'Delete chat', ok:'Delete', danger:true, icon:'🗑'}))) return;
   await api('/api/sessions/delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id})});
   await loadMessages(); await refreshSessions();
@@ -1532,7 +1533,7 @@ async function savePlugin(name) {
   else toast('Failed: ' + (res.error || 'unknown'));
 }
 async function deletePlugin(name) {
-  if (!confirm(`Delete plugin "${name}"?`)) return;
+  if (!(await j4Confirm(`Delete plugin "${name}"?`, {title:'Delete plugin', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const res = await api('/api/plugins/delete', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name}),
@@ -1545,24 +1546,30 @@ async function reloadPlugins() {
   closeModal(); openPlugins();
 }
 async function addMCPServer() {
-  const name = prompt('Server name:'); if (!name) return;
-  const command = prompt('Command:'); if (!command) return;
-  const argsStr = prompt('Args (space-separated, optional):', '');
+  const name = await j4Prompt('Server name:', '', {title:'Add an MCP server · 1 of 3', ok:'Next'});
+  if (!name) return;
+  const command = await j4Prompt('Command:', '', {title:'Add an MCP server · 2 of 3', ok:'Next',
+    placeholder:'npx  ·  uvx  ·  /usr/local/bin/server'});
+  if (!command) return;
+  const argsStr = await j4Prompt('Args (space-separated, optional):', '',
+    {title:'Add an MCP server · 3 of 3', ok:'Add server'});
   const args = argsStr ? argsStr.split(/\s+/) : [];
   await api('/api/mcp/add', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name, command, args})});
   closeModal(); openPlugins();
 }
 async function editMCPServer(name, command) {
-  const cmd = prompt('Command:', command || ''); if (cmd === null) return;
-  const argsStr = prompt('Args (space-separated, optional):', '');
+  const cmd = await j4Prompt('Command:', command || '', {title:'Edit MCP server “' + name + '”', ok:'Next'});
+  if (cmd === null) return;
+  const argsStr = await j4Prompt('Args (space-separated, optional):', '',
+    {title:'Edit MCP server “' + name + '”', ok:'Save'});
   const args = argsStr ? argsStr.split(/\s+/) : [];
   await api('/api/mcp/update', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name, command: cmd, args})});
   closeModal(); openPlugins();
 }
 async function delMCPServer(name) {
-  if (!confirm(`Delete MCP server "${name}"?`)) return;
+  if (!(await j4Confirm(`Delete MCP server "${name}"?`, {title:'Delete MCP server', ok:'Delete', danger:true, icon:'🗑'}))) return;
   await api('/api/mcp/delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name})});
   closeModal(); openPlugins();
@@ -1667,10 +1674,14 @@ async function openSchedules() {
   $('modals').appendChild(m);
 }
 async function newSchedule() {
-  const agent = prompt('Agent name:', 'macOS Auto-Pilot'); if (!agent) return;
-  const input = prompt('Task input:'); if (!input) return;
-  const when = prompt('When (YYYY-MM-DD HH:MM or "in 5m"):', 'in 5m'); if (!when) return;
-  const repeat = prompt('Repeat: none / hourly / daily / weekly', 'none') || 'none';
+  const agent = await j4Prompt('Agent name:', 'macOS Auto-Pilot',
+    {title:'New scheduled task · 1 of 4', ok:'Next'}); if (!agent) return;
+  const input = await j4Prompt('Task input:', '',
+    {title:'New scheduled task · 2 of 4', ok:'Next'}); if (!input) return;
+  const when = await j4Prompt('When (YYYY-MM-DD HH:MM or "in 5m"):', 'in 5m',
+    {title:'New scheduled task · 3 of 4', ok:'Next'}); if (!when) return;
+  const repeat = (await j4Prompt('Repeat: none / hourly / daily / weekly', 'none',
+    {title:'New scheduled task · 4 of 4', ok:'Schedule'})) || 'none';
   await api('/api/schedules/new', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({agent, input, run_at: when, repeat})});
   closeModal(); openSchedules();
@@ -2352,7 +2363,8 @@ async function jdAdd() {
   toast('📓 Note added');
 }
 async function jdClear() {
-  if (!window.confirm('Clear the whole journal? This cannot be undone.')) return;
+  if (!(await j4Confirm('Clear the whole journal? This cannot be undone.',
+    {title:'Clear journal', ok:'Clear', danger:true, icon:'🗑'}))) return;
   await api('/api/journal/clear', {method: 'POST',
     headers: {'Content-Type': 'application/json'}, body: '{}'});
   await openJournal();
@@ -2405,7 +2417,8 @@ async function pfCodeVerify() {
 }
 async function pfCodeClear() {
   const cur = ($('pf-code-2') || {}).value || '';
-  if (!confirm('Remove the access code for this profile?')) return;
+  if (!(await j4Confirm('Remove the access code for this profile?',
+    {title:'Remove access code', ok:'Remove', danger:true, icon:'🔓'}))) return;
   await pfCodePost('security/code/clear', {current: cur});
 }
 async function pfFetch() {
@@ -2486,8 +2499,8 @@ async function pfCreate() {
   else toast('✕ ' + ((d && d.error) || 'could not create the profile'));
 }
 async function pfActivate(id) {
-  if (!window.confirm('Switch to this profile?\n\nYour current profile is saved first, then the ' +
-      'other profile’s data is loaded.')) return;
+  if (!(await j4Confirm('Switch to this profile?\n\nYour current profile is saved first, then the ' +
+      'other profile’s data is loaded.', {title:'Switch profile', ok:'Switch', icon:'👤'}))) return;
   toast('switching profile…');
   const d = await api('/api/profiles/activate', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id})});
@@ -2495,14 +2508,16 @@ async function pfActivate(id) {
   else toast('✕ ' + ((d && d.error) || 'could not switch'));
 }
 async function pfRename(id, old) {
-  const name = window.prompt('New name for this profile:', old);
+  const name = await j4Prompt('New name for this profile:', old,
+    {title:'Rename profile', ok:'Rename', icon:'✏️'});
   if (!name) return;
   const d = await api('/api/profiles/rename', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id, name})});
   if (d && d.ok) { toast('Renamed'); await pfFetch(); } else toast('✕ ' + ((d && d.error) || 'failed'));
 }
 async function pfDelete(id, name) {
-  if (!window.confirm('Delete the profile “' + name + '” and all of its saved data? This cannot be undone.')) return;
+  if (!(await j4Confirm('Delete the profile “' + name + '” and all of its saved data? This cannot be undone.',
+    {title:'Delete profile', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await api('/api/profiles/delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({id})});
   if (d && d.ok) { toast('🗑 Deleted'); await pfFetch(); } else toast('✕ ' + ((d && d.error) || 'failed'));
@@ -2515,8 +2530,9 @@ async function pfBackup(id) {
   else toast('✕ ' + ((d && d.error) || 'backup failed'));
 }
 async function pfRestore(name) {
-  if (!window.confirm('Restore “' + name + '” into the profile you are using?\n\nWhat is there now is ' +
-      'saved first, so nothing is lost. The window reloads afterwards.')) return;
+  if (!(await j4Confirm('Restore “' + name + '” into the profile you are using?\n\nWhat is there now is ' +
+      'saved first, so nothing is lost. The window reloads afterwards.',
+    {title:'Restore backup', ok:'Restore', icon:'⤴'}))) return;
   const d = await api('/api/profiles/restore', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name})});
   if (d && d.ok) { toast('⤴ Restored — reloading'); setTimeout(() => location.reload(), 900); }
@@ -2529,7 +2545,8 @@ async function pfRestoreNew(name) {
   else toast('✕ ' + ((d && d.error) || 'restore failed'));
 }
 async function pfDelBackup(name) {
-  if (!window.confirm('Delete the backup file “' + name + '”?')) return;
+  if (!(await j4Confirm('Delete the backup file “' + name + '”?',
+    {title:'Delete backup', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await api('/api/profiles/backup/delete', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({name})});
   if (d && d.ok) { toast('🗑 Backup deleted'); await pfFetch(); } else toast('✕ failed');
@@ -2619,8 +2636,9 @@ async function hardStop() {
 }
 
 async function disconnectApp() {
-  if (!window.confirm('Disconnect Jdive?\n\nThis stops everything, closes the port Jdive is listening on ' +
-      'and closes the app. You can re-open Jdive from the Jdive app or run.command.')) return;
+  if (!(await j4Confirm('Disconnect Jdive?\n\nThis stops everything, closes the port Jdive is listening on ' +
+      'and closes the app. You can re-open Jdive from the Jdive app or run.command.',
+    {title:'Disconnect', ok:'Disconnect', danger:true, icon:'⏻'}))) return;
   toast('⏻ disconnecting…');
   try {
     await api('/api/disconnect', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});

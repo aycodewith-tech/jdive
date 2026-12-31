@@ -63,12 +63,15 @@ for _pkg in ("sounddevice", "_sounddevice_data"):
 APP_MODULES = [
     "app", "tools", "brain", "voice", "ptt", "profiles", "selfrepair",
     "journal", "j4_ui",
+    # the macOS notch/pill window owner (app.py: import jdive_notch)
+    "jdive_notch",
     # Jdive feature hub — imported with importlib.import_module("j4.<name>")
     "j4", "j4.store", "j4.agents", "j4.cognition", "j4.knowledge",
     "j4.workflow", "j4.sysmon", "j4.security", "j4.overlay", "j4.devenv",
     "j4.integration", "j4.workspaces", "j4.brainbox", "j4.dashboard",
     # Jdive additions
     "j4.prompt", "j4.skills", "j4.appstore", "j4.appearance",
+    "j4.skyvoice",   # 22 — Sky voice bar (dynamic: j4/__init__.py _MODULES)
 ]
 
 # ── lazily imported modules the bundler cannot see by scanning ──
@@ -88,6 +91,10 @@ hidden = APP_MODULES + PYOBJC + [
     # misc
     "requests", "PIL", "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont",
     "importlib.metadata", "importlib.util", "email.mime.text",
+    # imported lazily inside j4/skyvoice.py (audio resample + wav decode)
+    "audioop", "wave", "array", "ctypes", "ctypes.util", "struct",
+    # the notch window drives AppKit directly + reads its own routes
+    "objc._objc", "AppKit", "NSEvent", "Foundation",
 ] + list(wv_hidden) + list(extra_hidden)
 
 a = Analysis(

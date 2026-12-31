@@ -12,6 +12,20 @@ It talks to the backend only through ``/api/j4/<route>``.
 
 CSS = r"""
 /* ══════════════════ Jdive feature UI ══════════════════ */
+
+/* ══ in-page confirm / prompt dialogs ══════════════════════════════════════
+   The Jdive window sits at NSPopUpMenuWindowLevel (above the menu bar), while
+   macOS draws a native window.confirm()/prompt() at the modal-panel level —
+   i.e. BEHIND the notch, where nobody can see it.  Every question is now
+   painted inside the page instead, on top of every panel.                   */
+.j4-dlg-bg{ z-index:2147483000; }
+.j4-dlg{ max-width:470px; }
+.j4-dlg .j4-dlg-msg{ font-size:14.5px; line-height:1.6; color:var(--text); margin:0 0 14px;
+  white-space:pre-wrap; word-break:break-word; }
+.j4-dlg .j4-dlg-note{ font-size:11.5px; color:var(--dim2); margin:-8px 0 14px; }
+.j4-dlg textarea{ min-height:120px; }
+.j4-dlg .modal-buttons{ margin-top:18px; }
+.j4-dlg .j4-dlg-ico{ font-size:22px; line-height:1; margin-right:8px; vertical-align:-3px; }
 .j4-btn{ display:flex; align-items:center; gap:8px; }
 .j4-panel-tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:2px 0 14px; }
 .j4-tab{ background:transparent; border:1px solid var(--border2); color:var(--dim);
@@ -215,6 +229,88 @@ function j4fill(id, html){
 }
 function j4tab(id, html){ j4fill(id, html); }
 
+/* ══════════════════ IN-PAGE CONFIRM / PROMPT / ALERT ══════════════════════
+   WHY: the Jdive window is an NSWindow at NSPopUpMenuWindowLevel (101).  A
+   native window.confirm()/prompt() becomes an NSAlert, which macOS draws at
+   NSModalPanelWindowLevel (8) — underneath the notch window — so the user saw
+   no popup at all and the app looked frozen.  These helpers render the
+   question inside the page (same modal style as everything else), above every
+   panel, and resolve a Promise with the answer.
+     j4Confirm(message, {title, ok, cancel, danger})  -> true / false
+     j4Prompt (message, value, {title, ok, multiline, placeholder}) -> string / null
+     j4Alert  (message, {title, ok})                  -> true
+   ═══════════════════════════════════════════════════════════════════════════ */
+function j4dialog(o){
+  o = o || {};
+  const kind = o.kind || 'confirm';
+  return new Promise(function(resolve){
+    const id = 'j4dlg';
+    j4close(id);
+    const host = $('modals') || document.body;
+    const danger = !!o.danger && kind !== 'prompt';
+    const okLabel = o.ok || (kind === 'prompt' ? 'Save' : (danger ? 'Delete' : 'OK'));
+    const cancelLabel = o.cancel || 'Cancel';
+    const title = o.title || (kind === 'prompt' ? 'Enter a value'
+                              : (danger ? 'Please confirm' : 'Confirm'));
+    const msg = String(o.message == null ? '' : o.message);
+    const icon = o.icon ? '<span class="j4-dlg-ico">' + o.icon + '</span>' : '';
+    const field = kind === 'prompt'
+      ? (o.multiline
+          ? '<textarea id="j4dlg-in" spellcheck="false" placeholder="' + esc(o.placeholder || '') + '"></textarea>'
+          : '<input type="text" id="j4dlg-in" autocomplete="off" spellcheck="false" placeholder="'
+            + esc(o.placeholder || '') + '">')
+      : '';
+    const m = document.createElement('div');
+    m.className = 'modal-bg j4-dlg-bg';
+    m.setAttribute('data-j4modal', id);
+    m.innerHTML = '<div class="modal j4-dlg" style="max-width:' + (o.width || 470) + 'px">'
+      + '<h3>' + icon + esc(title) + '</h3>'
+      + (msg ? '<p class="j4-dlg-msg">' + esc(msg) + '</p>' : '')
+      + (o.note ? '<div class="j4-dlg-note">' + esc(o.note) + '</div>' : '')
+      + field
+      + '<div class="modal-buttons">'
+      + (kind === 'alert' ? '' : '<button type="button" class="btn-secondary" data-j4dlg="cancel">'
+                                 + esc(cancelLabel) + '</button>')
+      + '<button type="button" class="' + (danger ? 'btn-danger' : 'btn-primary')
+      + '" data-j4dlg="ok">' + esc(okLabel) + '</button>'
+      + '</div></div>';
+    host.appendChild(m);
+    const inp = m.querySelector('#j4dlg-in');
+    if (inp) inp.value = (o.value == null ? '' : String(o.value));
+    let done = false;
+    function finish(v){
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      try { m.remove(); } catch(e){}
+      resolve(v);
+    }
+    function accept(){ finish(kind === 'prompt' ? String(inp ? inp.value : '') : true); }
+    function cancel(){ finish(kind === 'prompt' ? null : false); }
+    const okBtn = m.querySelector('[data-j4dlg="ok"]');
+    const cancelBtn = m.querySelector('[data-j4dlg="cancel"]');
+    if (okBtn) okBtn.addEventListener('click', accept);
+    if (cancelBtn) cancelBtn.addEventListener('click', cancel);
+    m.addEventListener('mousedown', function(e){ if (e.target === m) cancel(); });
+    function onKey(e){
+      if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); cancel(); }
+      else if (e.key === 'Enter' && !e.shiftKey){
+        e.preventDefault(); e.stopPropagation(); accept();
+      }
+    }
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(function(){
+      try {
+        if (inp){ inp.focus(); if (inp.select) inp.select(); }
+        else if (okBtn) okBtn.focus();
+      } catch(e){}
+    }, 30);
+  });
+}
+function j4Confirm(message, o){ return j4dialog(Object.assign({kind:'confirm', message:message}, o||{})); }
+function j4Prompt(message, value, o){ return j4dialog(Object.assign({kind:'prompt', message:message, value:value}, o||{})); }
+function j4Alert(message, o){ return j4dialog(Object.assign({kind:'alert', message:message}, o||{})); }
+
 
 /* ══════════════════ SKILLS — the procedures Jdive follows ══════════════════ */
 async function j4OpenSkills(){
@@ -295,7 +391,8 @@ async function j4SkillToggle(id, enable){
   j4OpenSkills();
 }
 async function j4SkillDelete(id){
-  if (!confirm('Delete this skill? A .bak of the store is kept.')) return;
+  if (!(await j4Confirm('Delete this skill? A backup of the store is kept, so this can be undone.',
+      {title:'Delete skill', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await j4post('skills/delete', {id:id});
   toast(d.ok ? '✓ deleted' : '✕ '+(d.error||''));
   j4OpenSkills();
@@ -313,7 +410,8 @@ async function j4SkillImportGo(){
   j4close('skimp'); toast('✓ Imported'); j4OpenSkills();
 }
 async function j4SkillRestore(){
-  if (!confirm('Roll the skill store back to the last backup?')) return;
+  if (!(await j4Confirm('Roll the skill store back to the last backup?',
+      {title:'Restore skill store', ok:'Roll back', icon:'⏪'}))) return;
   const d = await j4post('skills/restore', {});
   toast(d.ok ? '✓ restored' : '✕ '+(d.error||''));
   j4OpenSkills();
@@ -578,7 +676,8 @@ async function j4AgentSave(id){
   j4close('agentedit'); toast('✓ Agent saved'); await j4LoadAgents();
 }
 async function j4AgentDel(id){
-  if (!confirm('Delete this agent?')) return;
+  if (!(await j4Confirm('Delete this agent?',
+      {title:'Delete agent', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await j4post('agents/delete', {id:id});
   if (!d.ok){ toast('✕ '+d.error); return; }
   toast('🗑 Agent deleted'); await j4LoadAgents();
@@ -610,7 +709,8 @@ async function j4PersonaSave(id){
   j4close('personaedit'); toast('✓ Personality saved'); await j4LoadAgents();
 }
 async function j4PersonaDel(id){
-  if (!confirm('Delete this personality?')) return;
+  if (!(await j4Confirm('Delete this personality?',
+      {title:'Delete personality', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await j4post('agents/persona/delete', {id:id});
   if (!d.ok){ toast('✕ '+d.error); return; }
   toast('🗑 Deleted'); await j4LoadAgents();
@@ -807,7 +907,8 @@ async function j4PlanCreate(){
   if(!d.ok){toast('✕ '+d.error);return;} toast('🗂 Broke it into '+d.plan.total+' steps'); j4PaintBrain();
 }
 async function j4PlanDone(id,n){
-  const ev = prompt('What proves this step really happened?');
+  const ev = await j4Prompt('What proves this step really happened?', '',
+      {title:'Mark step done', ok:'Save', placeholder:'e.g. the file is on the Desktop · the test exited 0'});
   if(!ev) return;
   const d=await j4post('cognition/plan/update',{id:id,n:n,status:'done',evidence:ev});
   if(!d.ok){toast('✕ '+d.error);return;} toast('✓ Step '+n+' done'); j4PaintBrain();
@@ -880,7 +981,9 @@ async function j4WfGenerate(){
   J4W.cur = d.workflow; j4WfBuilder();
 }
 async function j4WfToggle(id){ await j4post('workflows/toggle', {id:id}); await j4WfList(); }
-async function j4WfDel(id){ if(!confirm('Delete this workflow?'))return; await j4post('workflows/delete', {id:id}); toast('🗑 Deleted'); await j4WfList(); }
+async function j4WfDel(id){ if(!(await j4Confirm('Delete this workflow?',
+  {title:'Delete workflow', ok:'Delete', danger:true, icon:'🗑'})))return;
+  await j4post('workflows/delete', {id:id}); toast('🗑 Deleted'); await j4WfList(); }
 async function j4WfRun(id){
   toast('▶ running…');
   const d = await j4post('workflows/run', {id:id, wait:true});
@@ -1014,14 +1117,15 @@ function j4WfDrawEdgesOnly(){
 }
 function j4WfPort(ev, id){ ev.stopPropagation(); J4W.linking = id; toast('Now click the target node to connect'); }
 function j4WfCanvasClick(ev){ if (ev.target.id === 'j4w-canvas'){ J4W.sel = null; J4W.linking=false; j4WfDraw(); j4WfInspect(null);} }
-function j4WfSelect(ev, id){
+async function j4WfSelect(ev, id){
   ev.stopPropagation();
   if (J4W.linking && J4W.linking !== id){
     const from = J4W.linking; J4W.linking = null;
     const a = J4W.cur.nodes.find(n=>n.id===from);
     let branch = 'always';
     if (a && a.type === 'logic.if'){
-      branch = confirm('Connect on the TRUE branch?\n\nOK = true branch · Cancel = false branch') ? 'true' : 'false';
+      branch = (await j4Confirm('Connect on the TRUE branch?\n\nOK = true branch · Cancel = false branch',
+        {title:'Workflow branch', ok:'TRUE branch', cancel:'FALSE branch', icon:'⑂'})) ? 'true' : 'false';
     }
     if (!J4W.cur.edges.some(e=>e.from===from && e.to===id && e.branch===branch)){
       J4W.cur.edges.push({from:from, to:id, branch:branch});
@@ -1328,7 +1432,9 @@ async function j4VaultReveal(name){
   const d=await j4post('security/vault/get',{name:name});
   const el=$('j4v-out'); if(el) el.innerHTML='<div class="j4-card"><b>'+esc(name)+'</b><pre style="font-size:11.5px;white-space:pre-wrap">'+esc(d.value||d.error||'')+'</pre></div>';
 }
-async function j4VaultDel(name){ if(!confirm('Delete this secret?'))return; await j4post('security/vault/delete',{name:name}); j4PaintSecurity(); }
+async function j4VaultDel(name){ if(!(await j4Confirm('Delete the secret “' + name + '”?',
+  {title:'Delete secret', ok:'Delete', danger:true, icon:'🗑'})))return;
+  await j4post('security/vault/delete',{name:name}); j4PaintSecurity(); }
 async function j4Encrypt(action){
   const name=$('j4enc-file').value;
   const d=await j4post('security/encrypt',{name:name, action:action});
@@ -1457,7 +1563,8 @@ async function j4AppToggle(id){
   j4PaintStore();
 }
 async function j4AppDelete(id, name){
-  if (!confirm('Delete the app "' + name + '" and its files?')) return;
+  if (!(await j4Confirm('Delete the app "' + name + '" and its files?',
+      {title:'Delete app', ok:'Delete', danger:true, icon:'🗑'}))) return;
   const d = await j4post('appstore/delete', {id: id});
   toast(d.ok ? '✓ deleted ' + name : '✕ ' + (d.error||''));
   j4PaintStore();
@@ -1568,11 +1675,14 @@ async function j4AppSave(id){
   if (!d.ok){ toast('✕ '+(d.error||'failed')); return; }
   j4close('appedit'); toast('✓ Saved'); J4I = await j4get('integrations'); j4PaintApps();
 }
-async function j4AppDel(id){ if(!confirm('Delete this integration?'))return;
+async function j4AppDel(id){ if(!(await j4Confirm('Delete this integration?',
+  {title:'Delete integration', ok:'Delete', danger:true, icon:'🗑'})))return;
   await j4post('integrations/delete',{id:id}); J4I=await j4get('integrations'); j4PaintApps(); }
 async function j4AppImport(key){ await j4post('integrations/import',{key:key}); toast('✓ Added'); J4I=await j4get('integrations'); j4PaintApps(); }
 async function j4AppImportJSON(){
-  const txt = prompt('Paste integration JSON (one object or {"integrations":[…]})');
+  const txt = await j4Prompt('Paste the integration JSON — one object, or {"integrations":[…]}:', '',
+      {title:'Import an integration', ok:'Import', multiline:true,
+       placeholder:'{"key":"notion","name":"Notion",…}'});
   if (!txt) return;
   try { const d = await j4post('integrations/import/json', JSON.parse(txt));
     toast(d.ok? '✓ Added '+d.added : '✕ '+(d.error||'bad JSON'));
@@ -1719,7 +1829,8 @@ async function j4CodeCreate(){
   if(!d.ok){toast('✕ '+d.error);return;} toast('✓ Created'); j4CodeOpen(d.path);
 }
 async function j4CodeRoot(){
-  const p = prompt('Folder for the code workspace', '');
+  const p = await j4Prompt('Folder for the code workspace', '',
+      {title:'Code workspace folder', ok:'Set folder', placeholder:'/Users/you/code'});
   if (!p) return;
   const d = await j4post('devenv/code/root',{root:p});
   toast(d.ok? '📂 '+d.root : '✕ '+(d.error||'failed')); j4PaintDev();
@@ -1873,7 +1984,8 @@ async function j4ProjSave(id){
   if(!d.ok){toast('✕ '+(d.error||'failed'));return;}
   j4close('projedit'); toast('✓ Project saved'); j4PaintProjects();
 }
-async function j4ProjDel(id){ if(!confirm('Delete this project?'))return;
+async function j4ProjDel(id){ if(!(await j4Confirm('Delete this project?',
+  {title:'Delete project', ok:'Delete', danger:true, icon:'🗑'})))return;
   await j4post('projects/delete',{id:id}); toast('🗑 Deleted'); j4PaintProjects(); }
 async function j4ProjActivate(id){ await j4post('projects/activate',{id:id||''});
   toast(id?'📁 Switched project':'Left the project'); j4PaintProjects(); }
@@ -1925,7 +2037,8 @@ async function j4ReplayRun(id){
       + '<div class="t">'+esc(r.tool)+'</div><div class="j4-muted">'+esc(r.status)+'</div></div></div>').join('')+'</div>';
 }
 async function j4ReplayUndo(id){
-  if(!confirm('Roll back every file this run changed?')) return;
+  if(!(await j4Confirm('Roll back every file this run changed?',
+      {title:'Undo this run', ok:'Roll back', danger:true, icon:'↩'}))) return;
   const d = await j4post('replays/undo',{id:id});
   toast(d.ok? '↩ Restored '+d.restored.length+' file(s)' : '✕ '+(d.error||'failed'));
 }
