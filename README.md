@@ -1,248 +1,491 @@
-# Jdive Full + Test + Development files
-[![How it works](https://www.gitskins.com/api/badge/diagram?repo=aycodewith-tech/jmak5-1)](https://www.gitskins.com/aycodewith-tech/jmak5-1)
+# Jdive
 
-This build takes the macOS agent harness to **Jdive: a full AI agent automation
-harness**. 20 new feature areas are in.
+**A local-first AI agent harness for macOS — with a notch.**
 
-## The most Awesome part of Jdive is that it can repair itself to fit in any device or Operating System, just tell it to fix all boroken parts or tools thats not working on your current device and it will get it done.
+Jdive drives your Mac the way you would: it reads the screen, clicks, types, runs
+shell commands, browses the web, writes files, schedules work, learns from what
+worked, and repairs itself. It lives in a pill-shaped window that hangs from the
+top of the display, like a notch. Talk to it with your voice, watch it work on
+your screen, and stop it with one hotkey.
+
+Unlike cloud assistants, nothing leaves your machine except the model calls you
+configure. Your data, your history and your learnings stay in `~/.jmak5`.
+
+[![Release](https://img.shields.io/badge/release-5.0.1-blue)](https://github.com/aycodewith-tech/jdive/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey)](https://www.apple.com/macos)
+[![Python](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Selftest](https://img.shields.io/badge/selftest-19%2F19%20passing-brightgreen)]()
 
 ---
 
-## The new features
+## Table of contents
 
-All of them live in `j4/` and are reachable from the sidebar.
+- [Highlights](#highlights)
+- [The notch window](#the-notch-window)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Built-in tools](#built-in-tools)
+- [Project structure](#project-structure)
+- [Configuration and data](#configuration-and-data)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Security and permissions](#security-and-permissions)
+- [Self-repair](#self-repair)
+- [Verification](#verification)
+- [Requirements](#requirements)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
 
-| # | Feature | Module | Routes |
-| --- | --- | --- | --- |
-| 3 | Multi-agent system + personalities | `j4/agents.py` | `agents*` |
-| 4 | Context awareness + self-correction | `j4/cognition.py` | `cognition/context*`, `cognition/selfcheck*` |
-| 5 | Task planning + long-term memory | `j4/cognition.py` | `cognition/plan*`, `cognition/memory*` |
-| 6 | Agent-activity warning + visual mouse | `j4/overlay.py` + UI | `overlay*` |
-| 7 | Agent browser + code editor | `j4/devenv.py` | `devenv/browser*`, `devenv/code*` |
-| 8 | Workflow automation engine | `j4/workflow.py` | `workflows*` |
-| 9 | Multi-agent collaboration | `j4/agents.py` | `agents/collab*` |
-| 10 | System intelligence & monitoring | `j4/sysmon.py` | `monitor*` |
-| 11 | Knowledge base + personal memory | `j4/knowledge.py` | `knowledge*` |
-| 12 | Brain Box + continuous mode | `j4/brainbox.py` | `brainbox*` |
-| 13 | Web apps: integrations | `j4/integration.py` | `integrations*` |
-| 14 | Security & permissions | `j4/security.py` | `security*` |
-| 15 | Global AI overlay | `j4/overlay.py` | `overlay/show`, `overlay/hide`, `overlay/toggle` |
-| 16 | Background agent mode | `j4/overlay.py` | `background*` |
-| 17 | Local AI models (Ollama …) | `j4/devenv.py` | `devenv/models*` |
-| 18 | Task replay | `j4/workspaces.py` | `replays*` |
-| 19 | Project / session workspaces | `j4/workspaces.py` | `projects*` |
-| 20 | Resizable panels · dashboard · alerts | `j4/dashboard.py` | `dashboard*`, `notifications*` |
+---
 
-`j4/__init__.py` is the hub: it imports each module, collects its `GET` /
-`POST` routes, mounts them at `/api/j4/<route>` and gives every module the live
-app handles at boot (`run_agent`, `call_tool`, `cancel_run`, the event bus).
-A module that fails to import is skipped and reported by `/api/j4/health`
-— it can never take the app down.
+## Highlights
 
-`j4_ui.py` holds the CSS/JS the page needs. `app.py` appends it with one
-`WEB_HTML.replace("</body>", …)`, so the original HTML is untouched.
+**Notch-native interface.**
+A 330 × 40 pill at the top centre of the display, above the menu bar. Click it
+and it opens into the full app. Drag it anywhere. The whole interface is one
+window that changes size, not three separate windows.
 
-### Where the new features hook into the existing agent
+**83 tools out of the box.**
+Screen reading, accessibility-tree inspection, mouse and keyboard control, shell
+access, file management, web search and fetch, HTTP requests, scheduling,
+subagents, attachments, charts, diagrams and more.
 
-| hook | file | what it does |
+**18 feature modules.**
+Multi-agent collaboration, workflow automation, long-term memory, project
+workspaces, encrypted vault, audit log with undo, task replay, a code editor, an
+agent browser, a dashboard, and a voice-only floating bar.
+
+**Self-repair.**
+Tell Jdive to fix what is broken on your machine and it will diagnose the
+install, repair corrupt state, and report exactly what it changed.
+
+**It shows you what it is doing.**
+A red line traces the edge of the screen while the agent controls the computer.
+No surprise clicks, no invisible automation.
+
+**Everything is local.**
+Conversations, learnings, profiles, keys and knowledge live in `~/.jmak5` on
+your disk. The only network calls are the model requests you configure.
+
+---
+
+## The notch window
+
+Jdive's window is borderless, transparent and always on top. It anchors itself
+to the top-centre of the main display and animates between three sizes with an
+ease-out curve at 90 fps.
+
+| State | Size | What it shows |
 | --- | --- | --- |
-| system prompt | `brain.py` | context, memory, personal profile, knowledge, project and integration blocks |
-| tool dispatch | `brain.py` | `security.gate_tool()` before, `workspaces.record_action()` after |
-| run start / end | `brain.py` | overlay activity + replay begin/end |
-| `/api/run` | `app.py` | `brainbox.build_prefix()` appended to the message |
-| Hard Stop | `app.py` | stops j4 workers, continuous mode and the overlay |
-| `/api/j4/*` | `app.py` | 51 GET + 107 POST routes |
+| **Pill** | 330 × 40 | The brand, a live status orb and the current state: idle, working, listening or needs-you |
+| **Panel** | 470 × 640 | The full app, compact, hanging from the notch |
+| **Wide** | 940 × 784 | The app with room to breathe |
 
-Every hook is wrapped in `try/except`, so a failure in one of them leaves the
-original behaviour intact.
+- Click the pill to expand it. Click the collapse control to return to the pill.
+- Drag the window to move it anywhere on the display.
+- Drag a corner to resize it.
+- The window sits at `NSPopUpMenuWindowLevel`, joins all Spaces and is visible
+  over full-screen apps.
+- It re-anchors to the top centre of the main display on every launch.
+
+The notch is a shell around the same server the app has always run: the panel
+loads `/` in an iframe, so the entire interface, every route and every tool is
+the one and the same. A compact skin tightens the geometry for the smaller
+widths. No agent logic, tool logic or computation lives in the notch layer.
 
 ---
 
-## Defaults worth knowing
+## Installation
 
-* **Security is permissive out of the box** so the app behaves exactly as it did
-  before, *except* for the things the brief asked to block: catastrophic
-  commands (`rm -rf /`, `sudo`, `curl | sh`, …), protected system paths
-  (`/System`, `/usr/bin`, `~/.ssh`, …), blocked apps (Terminal, Keychain,
-  1Password, …) and confirmation before deleting files or anything financial.
-  Flip any area to `ask` or `deny` in **Settings ▸ Security ▸ Permissions**.
-* **Jdive's own data folder is always writable**, whatever `allowed_roots` says.
-* **Continuous mode, collaborations, workflows and background tasks need a
-  model runner.** Without an API key they are planned/saved and say so honestly
-  instead of pretending to have run.
-* **The global hotkey needs Accessibility permission.** macOS refuses to create
-  a keyboard event tap without it (the app's own push-to-talk has the same
-  requirement). Until it is granted, the overlay opens from the ✦ Overlay
-  button or **Alt+Space** inside the app, and the API reports the exact reason.
+### Option 1 — the installer (recommended)
 
-## Verifying it yourself
+1. Download `Jdive-5.0.1.dmg` from the
+   [releases page](https://github.com/aycodewith-tech/jdive/releases).
+2. Open the DMG and drag **Jdive** onto **Applications**.
+3. Open Jdive from Applications or Launchpad.
+
+The app opens in its own window — no Terminal, no browser tab.
+
+> **First launch on another Mac.** The build is ad-hoc signed, not notarised by
+> Apple. If the DMG travelled through a download or AirDrop, macOS will refuse
+> the first open. Right-click the app and choose **Open** once, or run:
+>
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/Jdive.app
+> ```
+
+### Option 2 — run from source
 
 ```bash
-python3 app.py --selftest        # sections [14]–[18] are the new ones
-python3 app.py                   # the real app (native window)
+git clone https://github.com/aycodewith-tech/jdive.git
+cd jdive
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python3 app.py
 ```
 
-The selftest now runs 18 sections, including `[17] Jdive feature hub`, which
-exercises every one of the 20 feature areas against a temporary data folder
-(real HTTP calls, real file writes, real rollbacks, real vault encryption).
+You can also double-click `run.command`, which uses `.venv/bin/python` when a
+virtual environment is present.
+
+### Option 3 — build the app yourself
+
+```bash
+./build_mac.sh
+```
+
+The script runs five steps and stops on the first failure:
+
+1. `python3 app.py --selftest` — the source selftest, 19 sections
+2. PyInstaller to `dist/Jdive.app`, from `Jdive.spec`
+3. Bundle checks — executable present, `plutil -lint`, `codesign --verify --deep --strict`
+4. **The selftest again, inside the frozen bundle** — the verdict is the exit code
+5. The installer `dist/Jdive-5.0.1.dmg`, verified with `hdiutil verify`
 
 ---
 
-## Layout fix — scrollable rail, resizing never hides a menu (CSS only)
+## Quick start
 
-Reported symptom: on a 720p-high window the sidebar's nav list ran past the
-bottom of the window, so **Settings / Plugins / Schedules / Learned approaches
-and the 10 Jdive panels below them — plus the device bar — were unreachable**.
-The chat list had been squeezed to 8 px to make room.
+1. **Launch Jdive.** The pill appears at the top centre of the display.
+2. **Add a model.** Open **Settings** and enter an API key for any supported
+   provider: OpenAI, Anthropic, Gemini, DeepSeek, Groq, Mistral, OpenRouter or a
+   local Ollama server.
+3. **Grant permissions.** The first time a feature needs Accessibility, Screen
+   Recording or the Microphone, macOS asks. Grant it in
+   **System Settings ▸ Privacy & Security**.
+4. **Ask for something.** Type in the composer, or hold **Option + F8** and talk.
 
-What changed — **styling only, no logic, no computation, no routes, no JS**:
-
-* `app.py` — one new commented block, `/* LAYOUT FIT … */`, placed just before
-  the existing `RESPONSIVE` block:
-  * `#side-foot` / `#actions` / `#device-bar` are now shrink-safe; the nav list
-    scrolls inside the rail and the device bar stays pinned to the bottom.
-  * `#side-foot` is capped at `min(calc(100% - 250px), 74%)`, which always
-    leaves ~139 px of the rail for the chat list (`#side-scroll`), which keeps
-    its own scrollbar.
-  * `#sidebar` is capped at `86vw`, so a rail dragged very wide can no longer
-    eat a small window.
-  * `#header` gets `flex-wrap:wrap`, so its buttons wrap instead of being
-    pushed off the edge (verified: it still renders as a single 54 px row at
-    1320/1280/1024/940/900 px — nothing changes visually on the desktop).
-  * thin scrollbars for the two scroll areas.
-* `j4_ui.py` — two CSS one-liners:
-  * `#sidebar{position:relative}` (the sidebar resize grip's positioning
-    context) is now scoped to `@media (min-width:861px)`. Below 861 px `app.py`
-    turns the rail into a `position:fixed` off-canvas drawer, and the old
-    unscoped rule was silently overriding that — so the ☰ drawer was broken
-    (the rail just slid off-screen and still ate layout width). The drawer
-    works again; the resize grip still works on the desktop layout.
-  * `#j4-right` (the slide-out live dashboard) gets `max-width:96vw`.
-
-Verified with Playwright against the running app, in **Chromium and Firefox**,
-at 1600×1000, 1440×900, 1320×900 (native window default), 1280×800, 1280×720,
-1100×700, 1024×700, 940×620 (native window minimum), 900×650, 860×640,
-800×600, 720×560, 640×520, 560×480 and 480×430: **no clipped or unreachable
-button in the rail, the header or the composer**, no horizontal document
-overflow, the nav list scrollable when it needs to be, the device bar always
-visible. Also exercised for real: mouse-wheel scrolling of both lists, a click
-on a nav button opening its panel, a drag of the sidebar resize grip
-(296 → 356 px, and the stored width was put back to 236), the theme toggle and
-the rail collapse/expand. `python3 app.py --selftest` → 18/18 sections, exit 0.
+Try: *"What is on my screen?"*, *"Open Firefox and search for the weather in
+my city"*, *"Find every file over 100 MB in my Downloads folder"*.
 
 ---
 
-## Installing Jdive as a macOS app
+## Features
+
+Every module lives in `j4/`. `j4/__init__.py` is the hub: it imports each
+module, collects its `GET` and `POST` routes, mounts them under
+`/api/j4/<route>`, and hands every module the live app handles at boot
+(`run_agent`, `call_tool`, `cancel_run`, the event bus). A module that fails to
+import is skipped and reported by `/api/j4/health` — it can never take the app
+down.
+
+| # | Feature | Module |
+| --- | --- | --- |
+| 1 | Multi-agent system, personalities and collaboration | `j4/agents.py` |
+| 2 | Context awareness, self-correction, planning, long-term memory | `j4/cognition.py` |
+| 3 | Knowledge base and personal memory | `j4/knowledge.py` |
+| 4 | Agent skills — the step-by-step procedures Jdive follows | `j4/skills.py` |
+| 5 | Workflow automation engine | `j4/workflow.py` |
+| 6 | System intelligence and monitoring | `j4/sysmon.py` |
+| 7 | Security, permissions, encrypted vault, audit, undo | `j4/security.py` |
+| 8 | Agent activity warning, visual mouse, global overlay, background mode | `j4/overlay.py` |
+| 9 | Agent browser, code editor, local AI models | `j4/devenv.py` |
+| 10 | Web app integrations | `j4/integration.py` |
+| 11 | Jdive App Store — build, install and import web apps | `j4/appstore.py` |
+| 12 | Task replay and project workspaces | `j4/workspaces.py` |
+| 13 | Brain Box and continuous mode | `j4/brainbox.py` |
+| 14 | Dashboard, notifications and panel layout | `j4/dashboard.py` |
+| 15 | Appearance and performance modes | `j4/appearance.py` |
+| 16 | Sky voice bar — voice-only floating window | `j4/skyvoice.py` |
+| 17 | Three-tier prompt builder | `j4/prompt.py` |
+| 18 | Shared store helpers | `j4/store.py` |
+
+### Workflow automation
+
+IF / ELSE branching, three-attempt retry, inbound webhooks, eight templates, AI
+generation, run history, file watching and website watching.
+
+### Multi-agent collaboration
+
+Review pipelines (`work → review → fix`) and debates
+(`advocate → critic → judge`), with every session kept for inspection.
+
+### Security
+
+Catastrophic commands refused, `sudo` refused, blocked apps, protected system
+paths, confirmation before deleting files or anything financial, a Fernet
+encryption vault for credentials, secret detection in outgoing text, an undo
+journal and an emergency stop that gates everything. Every area can be set to
+`allow`, `ask` or `deny` in **Settings ▸ Security ▸ Permissions**.
+
+### Sky voice bar
+
+A small always-on-top glass bar with one control: the microphone. Tap it, speak,
+and Jdive answers in the bar and out loud. It is a native `NSPanel` drawn
+entirely in `drawRect:` — no subviews, no web view — and the microphone is kept
+warm so the first tap responds in under 2 milliseconds.
+
+---
+
+## Built-in tools
+
+Jdive exposes **83 tools** to the agent. They are grouped here by what they do.
+
+| Group | Tools |
+| --- | --- |
+| **Screen and UI** | `screenshot`, `read_screen`, `see_screen`, `view_image`, `ui_dump`, `find_element`, `wait_for_element`, `click_text`, `click_element`, `screen_size` |
+| **Input** | `tap`, `swipe`, `scroll`, `long_press`, `type_text`, `press_key`, `clipboard_get`, `clipboard_set`, `wake_screen`, `lock_screen` |
+| **System** | `shell`, `device_info`, `battery_status`, `wifi_status`, `volume_set`, `brightness_get`, `brightness_set`, `wifi_toggle`, `airplane_toggle`, `reboot`, `notify`, `toast`, `tts_speak` |
+| **Apps** | `launch_app`, `list_apps`, `force_stop`, `install_app`, `uninstall_app`, `clear_app_data`, `open_url` |
+| **Files** | `read_file`, `write_file`, `list_dir`, `search_files`, `home` |
+| **Web** | `web_search`, `web_fetch`, `http_request` |
+| **Comms** | `send_sms`, `send_whatsapp`, `send_email`, `call_number`, `share_text` |
+| **Scheduling** | `schedule_add`, `schedule_list`, `schedule_remove` |
+| **Agent control** | `plan_task`, `update_step`, `get_plan`, `task_complete`, `ask_user`, `wait`, `spawn_subagent`, `spawn_subagent_batch` |
+| **Memory** | `recall_similar_tasks`, `journal_note`, `journal_read`, `skill_get`, `skill_feedback` |
+| **Extensibility** | `write_plugin`, `reload_plugins`, `list_app_connectors`, `open_app_connector` |
+| **Attachments** | `list_attachments`, `read_attachment`, `view_attachment` |
+| **Views** | `create_chart`, `create_diagram`, `create_html_view` |
+
+Tools that can change your machine are marked as mutating, and go through the
+security gate before they run and through the replay recorder after.
+
+---
+
+## Project structure
 
 ```
-./build_mac.sh          # → dist/Jdive.app  +  dist/Jdive-5.0.0.dmg
+jdive/
+├── app.py                  the server: the web UI, the API, the native window
+├── brain.py                the agent loop, tool dispatch, system prompt
+├── tools.py                83 tool implementations and their schemas
+├── j4/                     the 18 feature modules
+│   ├── __init__.py         the hub: route collection and boot handles
+│   ├── agents.py           multi-agent system, personalities, collaboration
+│   ├── cognition.py        context, self-correction, planning, memory
+│   ├── knowledge.py        knowledge base and personal memory
+│   ├── skills.py           agent skills
+│   ├── workflow.py         workflow automation engine
+│   ├── sysmon.py           system intelligence and monitoring
+│   ├── security.py         permissions, vault, audit, undo
+│   ├── overlay.py          activity warning, visual mouse, overlay, background
+│   ├── devenv.py           agent browser, code editor, local models
+│   ├── integration.py      web app integrations
+│   ├── appstore.py         the Jdive App Store
+│   ├── workspaces.py       task replay and project workspaces
+│   ├── brainbox.py         Brain Box and continuous mode
+│   ├── dashboard.py        dashboard, notifications, layout
+│   ├── appearance.py       appearance and performance modes
+│   ├── skyvoice.py         the Sky voice bar
+│   ├── prompt.py           three-tier prompt builder
+│   └── store.py            shared helpers
+├── j4_ui.py                the CSS and JS for the feature modules
+├── jdive_notch.py          the notch window: sizing, animation, anchoring
+├── jdive_launcher.py       the frozen entry point for the .app bundle
+├── ptt.py                  hold-to-talk: global hotkey and speech recognition
+├── voice.py                speech capture and synthesis
+├── profiles.py             user profiles: create, switch, back up, restore
+├── journal.py              the agent's journal
+├── selfrepair.py           self diagnosis and repair
+├── Jdive.spec              the PyInstaller specification
+├── build_mac.sh            build the app bundle and the installer
+├── jdive_icon.icns         the app icon
+├── requirements.txt        dependencies
+├── run.command             double-click launcher for a source checkout
+└── LICENSE                 MIT
 ```
 
-`build_mac.sh` runs five steps and stops on the first failure:
+### Where the features hook into the agent
 
-1. `python3 app.py --selftest` (source, 18 sections)
-2. PyInstaller → `dist/Jdive.app` (from `Jdive.spec`)
-3. bundle checks — executable, `plutil -lint`, `codesign --verify --deep --strict`
-4. **the selftest again, inside the frozen bundle** (`…/MacOS/Jdive --selftest`,
-   verdict = exit code, output in `~/Library/Logs/Jdive/jmak.log`)
-5. the installer `dist/Jdive-5.0.0.dmg` — Jdive.app + an `Applications`
-   symlink + a Read Me, verified with `hdiutil verify`
+| Hook | File | What it does |
+| --- | --- | --- |
+| System prompt | `brain.py` | Context, memory, personal profile, knowledge, project and integration blocks |
+| Tool dispatch | `brain.py` | `security.gate_tool()` before, `workspaces.record_action()` after |
+| Run start and end | `brain.py` | Overlay activity and replay begin and end |
+| `/api/run` | `app.py` | `brainbox.build_prefix()` appended to the message |
+| Hard Stop | `app.py` | Stops the module workers, continuous mode and the overlay |
+| `/api/j4/*` | `app.py` | 65 GET and 144 POST routes |
 
-Install: open the `.dmg`, drag **Jdive** onto **Applications**. Double-click it
-from Applications / Launchpad — it opens in its own window, no Terminal, no
-browser tab. Data stays in `~/.jmak5`.
+Every hook is wrapped in `try` and `except`, so a failure in one of them leaves
+the original behaviour intact.
 
-### What the bundle is
+---
+
+## Configuration and data
+
+| Path | What it holds |
+| --- | --- |
+| `~/.jmak5` | All app data. Override with `JMAK5_HOME` or `JMAK_HOME` |
+| `~/.jmak5/settings.json` | Provider, key, model, reasoning effort and preferences |
+| `~/.jmak5/sessions.json` | Chat history |
+| `~/.jmak5/learnings.json` | Learned approaches from past tasks |
+| `~/.jmak5/schedules.json` | Scheduled tasks |
+| `~/.jmak5/skills/` | Tools and skills you wrote for yourself (`plugins/` holds migrated legacy entries) |
+| `~/Library/Logs/Jdive/jdive.log` | The log file when running as the bundled app |
+| `http://127.0.0.1:8791` | The local server. If 8791 is busy, the next free port is used and logged |
+
+Set your model in **Settings**, or with the `API_KEY` and `MODEL` environment
+variables. Supported providers: OpenAI, Anthropic, Gemini, DeepSeek, Groq,
+Mistral, OpenRouter and Ollama for local models.
+
+---
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| **Option + F8** | Hold to talk (push to talk). Configurable in Settings |
+| **⌥ Space** | Show or hide the Sky voice bar |
+| **⌘ ⇧ Space** | Show or hide the global overlay |
+| **Hard Stop** button | Force-stop the agent immediately, whatever it is doing |
+| **Disconnect** button | Stop the server and close the app |
+
+Global shortcuts need **Accessibility** permission. Until it is granted, the
+buttons inside the app do the same thing, and the API reports the exact reason.
+
+---
+
+## Security and permissions
+
+Jdive is designed to be useful first, and careful where it matters most.
+
+- Security is **permissive by default**, so the app behaves as expected, with
+  these exceptions: catastrophic commands (`rm -rf /`, `sudo`, `curl | sh`),
+  protected system paths (`/System`, `/usr/bin`, `~/.ssh`), blocked apps
+  (Terminal, Keychain, 1Password) and confirmation before deleting files or
+  anything financial.
+- Flip any area to `ask` or `deny` in **Settings ▸ Security ▸ Permissions**.
+- Jdive's own data folder is always writable, whatever `allowed_roots` says.
+- Credentials are stored in an encrypted vault, not in plain JSON.
+- A red line traces the screen edge while the agent controls the computer.
+- Push-to-talk, the Sky bar and the overlay hotkeys each need macOS
+  Accessibility permission. The app reports precisely which permission is
+  missing and why, rather than failing silently.
+- Continuous mode, collaborations, workflows and background tasks need a model
+  runner. Without an API key they are planned and saved, and say so honestly
+  instead of pretending to have run.
+
+---
+
+## Self-repair
+
+Jdive can diagnose and repair its own installation.
+
+Open **Self Diagnosis** in the sidebar, or ask the agent to *"fix every broken
+tool on this machine"*. It checks dependencies, routes, modules, the data folder
+and the configuration, repairs what it can, and keeps a `.broken` copy of
+anything it replaces.
+
+The selftest includes a self-repair case: it reports 92% healthy, corrupts a
+file, repairs it with four fixes, and confirms the backup was kept.
+
+---
+
+## Verification
+
+Jdive ships with its own test suite. Run it yourself:
+
+```bash
+python3 app.py --selftest
+```
+
+The suite runs **19 sections** against a temporary data folder with real HTTP
+calls, real file writes, real rollbacks and real vault encryption. It ends with:
+
+```
+Jdive selftest complete.
+```
+
+Covered, among much else: 83 unique tools; the learning store; profiles; self
+repair; themes; all 18 feature modules; 65 GET and 144 POST routes; agent
+collaboration executing two real turns; workflow branching, retry, webhooks and
+sanitisers; system monitoring; security refusals and undo; the agent browser
+fetching a live page; the code editor writing, checking and running a file;
+local model discovery; the app store; replay; workspaces; the Brain Box; the
+dashboard; and the served page's own UI.
+
+To verify a built app, run the selftest inside the bundle:
+
+```bash
+/Applications/Jdive.app/Contents/MacOS/Jdive --selftest
+echo $?          # 0 = every section passed
+tail -3 ~/Library/Logs/Jdive/jdive.log
+```
+
+---
+
+## Requirements
 
 | | |
-|---|---|
-| identifier / version | `com.jmak5.app` · 4.0.0 |
-| executable | `Contents/MacOS/Jdive` (x86_64, windowed: no console) |
-| UI | pywebview 6.2.1 → WKWebView, 1320×900, min 940×620 |
-| logs | `~/Library/Logs/Jdive/jmak.log` |
-| data | `~/.jmak5` (`JMAK5_HOME` overrides it) |
-| bundled | pyobjc (AppKit/WebKit/Quartz/Vision/Speech/AVFoundation), psutil, cryptography, numpy, sounddevice, pynput, bottle, PIL |
-| signing | ad-hoc (`codesign --deep`) — runs locally; not notarised |
+| --- | --- |
+| **OS** | macOS 12 Monterey or later. Built and tested on macOS 15.7.9 |
+| **Python** | 3.9 or later (for running from source) |
+| **Disk** | About 4 MB for the source; 149 MB for the app bundle; 209 MB with the installer |
+| **Model** | An API key for a supported provider, or a local Ollama server |
+| **Mouse and keyboard** | `cliclick` via Homebrew: `brew install cliclick` |
 
-### Notes for a packaged build
+Core dependencies: `requests`, `Pillow`, `psutil`, `cryptography`, `pywebview`,
+`pyobjc` (Cocoa, Quartz, AVFoundation, Speech) and `pynput`. The optional
+`sounddevice` package enables the Whisper fallback for speech recognition.
 
-* The app is **ad-hoc signed**. A copy that travelled through AirDrop or a
-  download gets a quarantine flag and macOS will refuse the first launch:
-  right-click ▸ **Open** once, or
-  `xattr -dr com.apple.quarantine /Applications/Jdive.app`. A copy made on the
-  same Mac (or installed from the local `.dmg`) has no quarantine flag and
-  opens straight away.
-* `jmak_launcher.py` (the frozen entry point) adds the standard Homebrew
-  locations to `PATH`, because an app opened from Finder only gets
-  `/usr/bin:/bin:/usr/sbin:/sbin` — without that `cliclick`, `node`, `ollama`
-  and `brew` would look "not installed" in the GUI although they work in a
-  terminal.
-* `j4/devenv.py` resolves a real `python3` for the code editor's syntax check
-  and Run button when it is running frozen, and falls back to an in-process
-  `compile()` for the check when the Mac has no Python at all.
-* macOS permission prompts (Accessibility, Screen Recording, Microphone) are
-  granted per app: the first time you use those features in **Jdive.app** you
-  will be asked again — grant them in System Settings ▸ Privacy & Security.
-* `LSMultipleInstancesProhibited` is set: clicking the icon while Jdive is
-  already running brings the existing window forward. If the default port
-  8791 is busy the app picks a free one and logs it.
+The macOS app bundle additionally ships: `pyobjc` bindings for AppKit, WebKit,
+Quartz, Vision, Speech and AVFoundation, plus `numpy`, `audioop`, `bottle` and
+`cryptography`.
+
+**When the app is packaged:** the launcher adds the standard Homebrew
+locations to `PATH`, because an app opened from Finder only gets
+`/usr/bin:/bin:/usr/sbin:/sbin`. Without that, `cliclick`, `node`, `ollama` and
+`brew` would look missing in the GUI although they work in a terminal.
 
 ---
 
-## Sky voice bar — voice-only floating window (`j4/skyvoice.py`)
+## Troubleshooting
 
-A small always-on-top glass bar that floats over every app with **one control:
-the mic**. Tap it → Jdive is listening in the same frame. Tap again → the
-sentence is sent to the agent, the answer is written in the bar and spoken out
-loud. No text box, no history, no keyboard.
+**The app will not open, with a message that it cannot be verified.**
+Ad-hoc signing. Right-click the app and choose **Open** once, or run
+`xattr -dr com.apple.quarantine /Applications/Jdive.app`.
 
-* Sidebar ▸ **Sky voice** (or `POST /api/j4/sky/show` · `sky/toggle` · `sky/hide`)
-* Global shortcut: **⌥Space** (needs Accessibility permission, like the rest of
-  Jdive's global keys; the API reports the exact reason when it is missing)
-* The bar is an AppKit `NSPanel`: borderless, non-activating, status level,
-  joins all Spaces, visible over full-screen apps, `acceptsFirstMouse_` so the
-  **first** click works while another app is still key. It is drawn entirely in
-  `drawRect:` — no subviews, no web view.
+**A hotkey or voice feature does nothing.**
+Open **System Settings ▸ Privacy & Security** and enable Jdive under
+**Accessibility** and **Screen Recording**. macOS re-asks after every rebuild,
+because an ad-hoc signature is tied to the exact binary.
 
-### Why the click is instant — measured, not claimed
+**The port is in use.**
+The default is 8791. If it is taken, Jdive picks the next free port and logs
+it. The address is shown in the log file and in the sidebar tooltip.
 
-`python3 _sky_bench.py` (same machine, same moment):
+**A tool reports that a dependency is missing.**
+Run **Self Diagnosis**, or install it — for example `brew install cliclick`.
+Jdive tells you exactly which dependency a tool needs and whether the rest of
+the app is unaffected.
 
-| what                                            | before      | in the bar |
-|-------------------------------------------------|-------------|------------|
-| click → microphone hot (`ptt.start_recording`)   | 553 / 171 / 74 ms | **1.48 – 2.36 ms** (median 1.74 ms) |
-| reap: release → text (`ptt.stop_recording`)      | 2110 ms     | returns on the recogniser's final result, ≤ 2 s ceiling |
-| one-off cost paid when the **bar is shown**      | —           | ~1.1 s (`arm()` + two priming utterances) |
-| UI painted before any audio work                 | —           | 0.79 ms paint + 2.39 ms mic arm, measured inside `mouseDown_` |
+**The window is off screen.**
+Quit Jdive and open it again. The notch re-anchors to the top centre of the
+main display on every launch, so a window that ended up on a disconnected
+display comes back where it belongs.
 
-The whole one-off cost (SFSpeechRecognizer 202 ms, `AVAudioEngine.inputNode()`
-216 ms, `engine.start` 110 ms, plus the speech service's first-connect 112 ms)
-is paid **once at show time**, because the microphone is kept warm: the audio
-engine runs while the bar is visible and simply receives no recognition request
-until you tap. macOS shows its orange microphone dot for that whole time, so
-the engine is released the instant the bar is hidden, and `keep_warm` can be
-switched off (`POST /api/j4/sky/settings {"keep_warm": false}`).
+---
 
-### API
+## Contributing
 
-| route | what it does |
-|---|---|
-| `GET  /api/j4/sky` | full state: `phase` (idle/listening/stopping/thinking/speaking/error), live `transcript`, `reply`, `hot_ms`, `paint_ms`, `stop_ms`, `run_ms`, frame, hotkey status |
-| `POST /api/j4/sky/show` · `sky/hide` · `sky/toggle` | show / hide the native panel (show arms and primes the mic) |
-| `POST /api/j4/sky/listen` · `sky/stop` · `sky/interrupt` | drive the microphone (click semantics: `sky/click` is the one-button action) |
-| `POST /api/j4/sky/settings` | `enabled`, `hotkey`, `keep_warm`, `auto_send`, `auto_speak`, `show_latency`, `width`, `height`, `margin_bottom` |
-| `POST /api/j4/sky/hotkey` | (re)register the global shortcut |
-
-### Verifying it
+Issues and pull requests are welcome.
 
 ```bash
-python3 -c "import j4.skyvoice as s; raise SystemExit(s._selftest())"  # headless state machine
-python3 _sky_bench.py        # arm cost, click cost, comparison with ptt.py
-python3 _sky_click_test.py   # a real NSEvent -> mouseDown_ on the real panel
-python3 _sky_shot.py         # screenshots every phase to _sky_shots/
-python3 _sky_ocr.py _sky_shots/2_listening_crop.png   # reads the text off the PNG
+git clone https://github.com/aycodewith-tech/jdive.git
+cd jdive
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python3 app.py --selftest        # should exit 0 before you change anything
 ```
 
-The bar falls back to the app's hold-to-talk engine when Apple Speech is
-unavailable, and every AppKit call is wrapped, so a browser-only run or a
-headless test still answers every route (and says why there is no panel).
+Please run the selftest before opening a pull request, and describe which
+section you added or changed. If you are adding a feature module, follow the
+pattern in `j4/`: expose `GET` and `POST` dicts, keep every hook wrapped in
+`try` and `except`, and add a selftest section that proves it works against real
+files and real HTTP calls.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+Copyright © 2025 aycodewith-tech.
+
+---
+
+*Jdive is a local automation harness. It can read your screen, control your
+mouse and keyboard, and run commands on your machine. Read the security
+permissions before you hand it a task you would not want to go wrong, and keep
+the Hard Stop button within reach.*
