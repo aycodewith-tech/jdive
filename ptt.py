@@ -246,6 +246,24 @@ def _ax_trusted(prompt: bool = False) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# CGEvent field constants
+# ---------------------------------------------------------------------------
+# The virtual key code of a key event is read with CGEventGetIntegerValueField
+# and the field selector ``kCGKeyboardEventKeycode`` (== 9).
+# ``Quartz.kCGEventKeycode`` — the name this module used to ask for — is *not*
+# a Quartz symbol: the lookup raised AttributeError on EVERY key event and the
+# bare ``except: return`` below threw the event away before it could be
+# matched.  That is why the global key reported "running", with a live event
+# tap, and still never fired.  Resolve the selector once, defensively.
+def _keycode_field(Quartz) -> int:
+    for _name in ("kCGKeyboardEventKeycode", "kCGEventKeycode"):
+        _v = getattr(Quartz, _name, None)
+        if _v is not None:
+            return _v
+    return 9            # kCGKeyboardEventKeycode — stable since OS X 10.4
+
+
+# ---------------------------------------------------------------------------
 # GLOBAL HOTKEY  (works while another app is focused)
 # ---------------------------------------------------------------------------
 class GlobalHotkey:
@@ -276,6 +294,8 @@ class GlobalHotkey:
         self._lock = threading.RLock()
         self._trusted = True
         self._created_untrusted = False     # tap made before permission existed
+        self._events_seen = 0               # key events successfully parsed
+        self._field_error = ""              # why a key event could not be read
         self._unavailable = ""
         self._error = ""
         self._backend = ""                 # "quartz" | "pynput" | ""
@@ -405,10 +425,12 @@ class GlobalHotkey:
                 pass
             return
         try:
-            kc = Quartz.CGEventGetIntegerValueField(event, Quartz.kCGEventKeycode)
+            kc = Quartz.CGEventGetIntegerValueField(event, _keycode_field(Quartz))
             flags = Quartz.CGEventGetFlags(event)
-        except Exception:
+        except Exception as e:
+            self._field_error = f"{type(e).__name__}: {e}"
             return
+        self._events_seen += 1
         held = set()
         if flags & Quartz.kCGEventFlagMaskControl:
             held.add("ctrl")
@@ -511,9 +533,11 @@ class GlobalHotkey:
         reason = self._unavailable or self._error
         if st == "no-permission":
             reason = self.reason or "Accessibility permission is required"
+        if self._field_error and not reason:
+            reason = "key events cannot be read: " + self._field_error
         return {"state": st, "reason": reason or "", "key": self._spec,
                 "key_pretty": pretty_key_spec(self._spec), "alive": self.alive(),
-                "backend": self._backend}
+                "backend": self._backend, "events": self._events_seen}
 
     # -- events (pynput fallback) -----------------------------------------
     def _fire_down(self) -> None:
