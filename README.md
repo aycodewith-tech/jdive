@@ -108,9 +108,11 @@ widths. No agent logic, tool logic or computation lives in the notch layer.
 
 The app opens in its own window — no Terminal, no browser tab.
 
-> **First launch on another Mac.** The build is ad-hoc signed, not notarised by
-> Apple. If the DMG travelled through a download or AirDrop, macOS will refuse
-> the first open. Right-click the app and choose **Open** once, or run:
+> **First launch on another Mac.** The build is signed with a local
+> *Jdive Local Signing* certificate — it is not notarised by Apple, and the
+> certificate does not exist on any other machine. If the DMG travelled
+> through a download or AirDrop, macOS will refuse the first open.
+> Right-click the app and choose **Open** once, or run:
 >
 > ```bash
 > xattr -dr com.apple.quarantine /Applications/Jdive.app
@@ -433,13 +435,19 @@ locations to `PATH`, because an app opened from Finder only gets
 ## Troubleshooting
 
 **The app will not open, with a message that it cannot be verified.**
-Ad-hoc signing. Right-click the app and choose **Open** once, or run
+Locally signed, not notarised. Jdive is signed with the builder's own
+certificate, which macOS on a different machine has no reason to trust.
+Right-click the app and choose **Open** once, or run
 `xattr -dr com.apple.quarantine /Applications/Jdive.app`.
 
 **A hotkey or voice feature does nothing.**
 Open **System Settings ▸ Privacy & Security** and enable Jdive under
-**Accessibility** and **Screen Recording**. macOS re-asks after every rebuild,
-because an ad-hoc signature is tied to the exact binary.
+**Accessibility** and **Screen Recording**. macOS pins such a grant to the
+app's code signature. Builds from this repo are signed with a fixed local
+identity (*Jdive Local Signing*), so the grant survives rebuilds — as long as
+that certificate stays in your login keychain. If the identity is missing the
+build falls back to ad-hoc signing, which pins the grant to the exact binary
+and forces you to enable the permissions again after every rebuild.
 
 **The port is in use.**
 The default is 8791. If it is taken, Jdive picks the next free port and logs
